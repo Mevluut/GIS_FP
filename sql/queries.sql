@@ -23,7 +23,9 @@ SELECT i.incident_id,
 FROM incident i
 ORDER BY threatened_2km DESC, observations_2km DESC, i.incident_id
 LIMIT 10;
--- Insight: (fill in from the result)
+-- Insight: Fire incidents dominate the exposure ranking: 7 of the top 10 incidents are fires, and incidents 4 and 11 have the highest exposure, with 5 threatened-species observations among 9 observations within 2 km.
+-- Even the top-ranked debris falls (incidents 8, 2, 20) reach 4 threatened observations, so near these incidents more than half of the observations belong to VU, EN or CR species.
+-- Every listed incident has 2-4 stations within 2 km, so the monitoring network can verify the impact of each one. Fire and debris incidents near threatened-species habitat should be treated as higher-priority alerts (synthetic data).
 
 -- ---------------------------------------------------------------------------
 -- Q2. Threshold exceedances per zone and parameter
@@ -47,7 +49,9 @@ JOIN threshold t ON t.parameter = m.parameter
 GROUP BY z.name, m.parameter, t.limit_value
 HAVING count(*) FILTER (WHERE m.value > t.limit_value) > 0
 ORDER BY exceedances DESC, exceedance_pct DESC;
--- Insight: (fill in from the result)
+-- Insight: Impulse noise is the dominant problem: 57 of 134 readings (42.5%) exceed 100 dB(A), with about 50% of readings above the limit at Launch Pad A and Launch Pad B (maximum 115.9 dB(A) at Launch Pad A).
+-- The Static Test Area is the only zone with exceedances in three parameters (noise, PM10, soil perchlorate; soil maximum 121.3 ug/kg). Water perchlorate exceeds its limit only once (15.6 vs 15 ug/L, Safety Corridor), a marginal case.
+-- Thresholds are illustrative; a compliance report built on this query would rank zones by exceedance share and show which parameter to configure or monitor more closely.
 
 -- ---------------------------------------------------------------------------
 -- Q3. Threatened species and distance to the test areas
@@ -69,7 +73,9 @@ CROSS JOIN LATERAL (
 WHERE o.iucn_status IN ('VU', 'EN', 'CR')
 GROUP BY o.species, o.iucn_status
 ORDER BY closest_km;
--- Insight: (fill in from the result)
+-- Insight: Three of the four threatened species (Great Bustard VU, Saker Falcon EN, Steppe Eagle EN) were observed inside or on the edge of a launch pad or static test zone (closest distance 0.00 km).
+-- All 4 Saker Falcon observations lie inside a test zone (average 0.00 km), and the Steppe Eagle, with 11 observations, is the most frequently observed threatened species near the test areas (average 1.22 km).
+-- Only the White-headed Duck (EN) stays away, at 4.21 km, consistent with its wetland habitat. Test activities overlap with the habitat of at least three threatened species, so pre-test observation checks (SDG 15.5) are the most useful application of the system. IUCN categories are from general knowledge and must be verified.
 
 -- ---------------------------------------------------------------------------
 -- Q4. Alert handling performance per analyst
@@ -97,7 +103,9 @@ JOIN staff s ON s.staff_id = p.staff_id
 WHERE p.closed_at IS NOT NULL
 GROUP BY s.full_name
 ORDER BY avg_hours_to_close;
--- Insight: (fill in from the result)
+-- Insight: 31 alerts were closed by three analysts. Selin Arslan closed 5 alerts in 62.9 hours on average with 1 re-review, Elif Yildiz 12 in 68.4 hours with 2, and Burak Aydin 14 in 93.3 hours with 3.
+-- The analyst with the largest workload also has the slowest average closure and the most re-reviews, which suggests uneven workload distribution. The data cannot show whether alert type or workload causes this.
+-- The alert_history table makes this analysis possible without extra fields, supporting the accountability requirement. Note that changed_by records the assigned handler as the actor (simplification).
 
 -- ---------------------------------------------------------------------------
 -- Q5. Soil and water exceedances and distance to the wetland
@@ -119,6 +127,6 @@ LEFT JOIN activity a  ON a.activity_id = m.activity_id
 WHERE (m.parameter = 'water_perchlorate' AND m.value > 15)
    OR (m.parameter = 'soil_perchlorate'  AND m.value > 100)
 ORDER BY km_to_wetland, m.value DESC;
--- Insight: (fill in from the result)
-
-
+-- Insight: Only 5 of 171 soil and water readings exceed their illustrative limits, so contamination is rare in the synthetic data. The single water exceedance (15.6 ug/L vs 15) is also the closest to the wetland (2.02 km), after a test firing in June, and is only about 4% over the limit.
+-- The four soil exceedances (108-121 ug/kg vs 100) come from static engine tests and one test firing, 6.29-8.65 km from the wetland.
+-- In this dataset water exceedances matter more for the wetland (SDG 6.3, 15.1) than soil exceedances, and static engine tests produce the highest soil values. This supports placing extra water stations between the test areas and the wetland.

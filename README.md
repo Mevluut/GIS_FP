@@ -1,5 +1,5 @@
 # Environmental Impact Monitoring for a Missile and Rocket Test Range
-Mevlüt Can Çınar - 223067409
+Mevlüt Can Çınar - 2230674029
 
 
 GMT 352 final project: a PostGIS-based information system at the intersection of defence industry and geomatics engineering.
@@ -114,7 +114,7 @@ Kizilbayir Missile and Rocket Test Range covers about 120 km². It contains a la
 
 GMT 352 final project: a PostGIS-based information system at the intersection of defence industry and geomatics engineering.
 
-- Interactive map: Web_Interface/FPGIS.html (demo logins listed on the sign-in page)
+- Interactive map: Web_Interface/FPGIS.html (demo logins listed on the sign-in page) also / Live demo: https://mevluut.github.io/GIS_FP/Web_Interface/FPGIS.html
 
 - Project definition, SDG review, legal/ethical analysis and requirements: [docs/project_definition.md](docs/project_definition.md)
 

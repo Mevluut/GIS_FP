@@ -24,7 +24,7 @@ FROM incident i
 ORDER BY threatened_2km DESC, observations_2km DESC, i.incident_id
 LIMIT 10;
 -- Insight: Fire incidents dominate the exposure ranking: 7 of the top 10 incidents are fires, and incidents 4 and 11 have the highest exposure, with 5 threatened-species observations among 9 observations within 2 km.
--- Even the top-ranked debris falls (incidents 8, 2, 20) reach 4 threatened observations, so near these incidents more than half of the observations belong to VU, EN or CR species.
+-- Even the top-ranked debris falls (incidents 8, 2, 20) reach 4 threatened observations, so between 40% and 67% of the observations within 2 km of the highest-ranked incidents belong to VU, EN or CR species.
 -- Every listed incident has 2-4 stations within 2 km, so the monitoring network can verify the impact of each one. Fire and debris incidents near threatened-species habitat should be treated as higher-priority alerts (synthetic data).
 
 -- ---------------------------------------------------------------------------
@@ -73,7 +73,7 @@ CROSS JOIN LATERAL (
 WHERE o.iucn_status IN ('VU', 'EN', 'CR')
 GROUP BY o.species, o.iucn_status
 ORDER BY closest_km;
--- Insight: Three of the four threatened species (Great Bustard VU, Saker Falcon EN, Steppe Eagle EN) were observed inside or on the edge of a launch pad or static test zone (closest distance 0.00 km).
+-- Insight: Three of the four threatened species (Great Bustard, Saker Falcon and Steppe Eagle, all EN) were observed inside or on the edge of a launch pad or static test zone (closest distance 0.00 km).
 -- All 4 Saker Falcon observations lie inside a test zone (average 0.00 km), and the Steppe Eagle, with 11 observations, is the most frequently observed threatened species near the test areas (average 1.22 km).
 -- Only the White-headed Duck (EN) stays away, at 4.21 km, consistent with its wetland habitat. Test activities overlap with the habitat of at least three threatened species, so pre-test observation checks (SDG 15.5) are the most useful application of the system. IUCN categories are from general knowledge and must be verified.
 

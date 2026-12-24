@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPGIS – Kızılbayır Environmental Monitoring</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,"Segoe UI",sans-serif;background:#1d2a3b;color:#e8edf3}
+#app{display:none;position:absolute;inset:0}
+#map{position:absolute;inset:0 0 0 330px;background:#1d2a3b}
+#side{position:absolute;left:0;top:0;bottom:0;width:330px;padding:16px;overflow:auto;background:#1d2a3b;border-right:1px solid #33465e}
+h1{font-size:18px;margin:0;letter-spacing:.04em}.sub{font-size:12px;color:#9fb0c4;margin:2px 0 12px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:#9fb0c4;margin:16px 0 6px}
+label.row{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0;cursor:pointer}
+label.row.off{opacity:.4;cursor:not-allowed}
+.ic{width:22px;text-align:center;font-size:15px}
+select,input[type=date],input[type=text],input[type=password]{width:100%;padding:6px 8px;background:#26364b;color:#e8edf3;border:1px solid #3b5069;border-radius:4px;font:inherit;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.two small{color:#9fb0c4;font-size:11px}
+button{background:#3d6fa8;color:#fff;border:0;border-radius:4px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+button.ghost{background:#26364b;border:1px solid #3b5069}
+#user{display:flex;justify-content:space-between;align-items:center;background:#26364b;border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:12px}
+#user b{display:block;font-size:13px}
+#count{font-size:12px;color:#9fb0c4;margin-top:10px;line-height:1.5}
+details{margin:6px 0;font-size:12.5px}summary{cursor:pointer;color:#c7d3e0;margin:4px 0}
+.lg{display:flex;align-items:flex-start;gap:8px;margin:5px 0 5px 4px;line-height:1.3}.lg span.t{color:#c7d3e0}.lg small{color:#8ea1b8;display:block}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;margin-top:1px;border:2px solid}
+.note{font-size:11px;color:#7f93aa;margin-top:16px;line-height:1.4}
+.mk{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid;background:#16202d;box-shadow:0 1px 5px #000a;line-height:1}
+.mk.sq{border-radius:7px}
+#login{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 20%,#2b4260,#141d29)}
+.card{width:420px;max-width:94vw;background:#1d2a3b;border:1px solid #3b5069;border-radius:10px;padding:26px;box-shadow:0 10px 40px #000a;max-height:96vh;overflow:auto}
+.card h1{font-size:26px}.card label{display:block;font-size:12px;color:#9fb0c4;margin:12px 0 4px}
+#err{color:#ff8a7a;font-size:12.5px;min-height:18px;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #33465e}th{color:#9fb0c4;font-weight:600}
+td.pw{font-family:ui-monospace,Consolas,monospace}
+#modal{display:none;position:absolute;inset:0;background:#000a;z-index:2000;align-items:center;justify-content:center}
+#modal .card{width:760px}
+@media(max-width:760px){#map{inset:0 0 45% 0}#side{top:55%;width:auto;right:0;border-right:0;border-top:1px solid #33465e}}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg button{background:#26364b;border:1px solid #3b5069;padding:8px 6px;line-height:1.25}.seg button small{display:block;font-size:10.5px;color:#9fb0c4}.seg button.on{background:#3d6fa8;border-color:#6fa3dc}.seg button.on small{color:#dbe8f7}
+</style></head><body>
+
+<div id="login"><div class="card">
+ <h1>FPGIS</h1>
+ <div class="sub">Kızılbayır Test Range · Environmental Monitoring GIS<br>Authorised personnel only</div>
+ <form id="lf" autocomplete="off">
+  <label>Username</label><input type="text" id="u" placeholder="e.g. murat.kaya" autofocus>
+  <label>Password</label><input type="password" id="p">
+  <div id="err"></div>
+  <button style="width:100%;margin-top:6px">Sign in</button>
+ </form>
+ <details style="margin-top:16px"><summary>Demo accounts (fictional)</summary>
+  <table id="demo"></table>
+ </details>
+ <div class="note">Fictional personnel and credentials. Authentication here runs in the browser for demonstration only and is not secure; a real deployment would use server-side authentication and PostgreSQL roles / row-level security.</div>
+</div></div>
+
+<div id="app">
+<div id="side">
+ <h1>FPGIS</h1>
+ <div class="sub">Kızılbayır Test Range · Environmental impact monitoring · GMT 352 final project</div>
+ <div id="user"><div><b id="uname"></b><span id="urole"></span></div><div><button class="ghost" id="acc" style="display:none">Access panel</button> <button class="ghost" id="out">Sign out</button></div></div>
+
+ <h2>Site</h2><div id="site" class="seg"></div><div id="siteNote" class="note" style="margin-top:6px"></div><div style="margin-top:6px"><button class="ghost" id="fit">Zoom to site</button></div>
+ <h2>Layers</h2><div id="layers"></div>
+ <h2>Buffers (analysis &amp; protection distances)</h2><div id="bufs"></div>
+
+ <h2>Date range</h2>
+ <div class="two"><div><small>From</small><input type="date" id="d1"></div><div><small>To</small><input type="date" id="d2"></div></div>
+ <div style="margin-top:6px"><button class="ghost" id="dr">Reset range</button></div>
+ <small style="color:#8ea1b8;font-size:11px">Applies to incidents and species observations (stations have no event date).</small>
+
+ <h2>Filters</h2>
+ <div class="two"><div><small>Sensor type</small><select id="F_sensor"><option value="">All</option></select></div>
+ <div><small>Incident type</small><select id="F_inc"><option value="">All</option></select></div></div>
+ <div style="margin-top:6px"><small style="color:#9fb0c4;font-size:11px">IUCN status</small>
+ <select id="F_iucn"><option value="">All</option><option value="T">Threatened only (VU, EN, CR)</option></select></div>
+ <div id="count"></div>
+
+ <h2>Legend</h2><div id="leg"></div>
+ <div class="note">Fictional range and synthetic data. Buffer distances are illustrative planning values, not regulatory limits; noise bands are distance-based, not an acoustic model.</div>
+</div>
+<div id="map"></div>
+</div>
+
+<div id="modal"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:20px">Access panel</h1><button class="ghost" id="mx">Close</button></div><div id="mbody"></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+const D={"sites":{"kizilbayir":{"label":"K\u0131z\u0131lbay\u0131r \u2013 Central Anatolia (project site, matches database)","note":"Project site: data identical to the PostGIS database and the report.","bounds":[[38.615,33.11],[38.705,33.27]],"zones":[{"id":1,"name":"Launch Pad A","type":"launch_pad","t":"box","b":[33.12,38.62,33.16,38.65]},{"id":2,"name":"Static Test Area","type":"static_test","t":"box","b":[33.17,38.62,33.2,38.645]},{"id":3,"name":"Launch Pad B","type":"launch_pad","t":"box","b":[33.21,38.62,33.25,38.645]},{"id":4,"name":"Safety Corridor","type":"safety_corridor","t":"box","b":[33.12,38.66,33.2,38.68]},{"id":5,"name":"Impact Area","type":"impact","t":"box","b":[33.2,38.66,33.26,38.7]},{"id":6,"name":"Wetland","type":"wetland","t":"box","b":[33.12,38.685,33.17,38.7]}],"stations":[{"id":1,"zone":1,"sensor":"noise","t":"pt","c":[33.15181,38.62687]},{"id":2,"zone":1,"sensor":"dust","t":"pt","c":[33.12673,38.6458]},{"id":3,"zone":1,"sensor":"soil","t":"pt","c":[33.12903,38.6463]},{"id":4,"zone":1,"sensor":"noise","t":"pt","c":[33.13907,38.62843]},{"id":5,"zone":2,"sensor":"noise","t":"pt","c":[33.18026,38.63702]},{"id":6,"zone":2,"sensor":"dust","t":"pt","c":[33.17516,38.62616]},{"id":7,"zone":2,"sensor":"soil","t":"pt","c":[33.17775,38.62863]},{"id":8,"zone":2,"sensor":"dust","t":"pt","c":[33.18309,38.63338]},{"id":9,"zone":3,"sensor":"noise","t":"pt","c":[33.21795,38.62889]},{"id":10,"zone":3,"sensor":"dust","t":"pt","c":[33.21889,38.63284]},{"id":11,"zone":3,"sensor":"soil","t":"pt","c":[33.24204,38.63133]},{"id":12,"zone":3,"sensor":"noise","t":"pt","c":[33.2197,38.63616]},{"id":13,"zone":4,"sensor":"noise","t":"pt","c":[33.18893,38.67145]},{"id":14,"zone":4,"sensor":"dust","t":"pt","c":[33.15564,38.67525]},{"id":15,"zone":4,"sensor":"soil","t":"pt","c":[33.16905,38.67573]},{"id":16,"zone":4,"sensor":"water","t":"pt","c":[33.14713,38.66682]},{"id":17,"zone":5,"sensor":"noise","t":"pt","c":[33.22294,38.68747]},{"id":18,"zone":5,"sensor":"dust","t":"pt","c":[33.22237,38.68218]},{"id":19,"zone":5,"sensor":"soil","t":"pt","c":[33.25216,38.69427]},{"id":20,"zone":5,"sensor":"soil","t":"pt","c":[33.21215,38.67252]},{"id":21,"zone":6,"sensor":"water","t":"pt","c":[33.12857,38.69605]},{"id":22,"zone":6,"sensor":"water","t":"pt","c":[33.13954,38.69591]},{"id":23,"zone":6,"sensor":"soil","t":"pt","c":[33.16158,38.69494]},{"id":24,"zone":6,"sensor":"dust","t":"pt","c":[33.1387,38.69515]}],"incidents":[{"id":1,"type":"debris_fall","at":"2026-01-08","t":"pt","c":[33.23788,38.6828]},{"id":2,"type":"debris_fall","at":"2026-01-14","t":"pt","c":[33.14532,38.6702]},{"id":3,"type":"fire","at":"2026-01-24","t":"box","b":[33.21666,38.63749,33.21966,38.63949]},{"id":4,"type":"fire","at":"2026-01-27","t":"box","b":[33.18122,38.62603,33.18422,38.62803]},{"id":5,"type":"debris_fall","at":"2026-01-30","t":"pt","c":[33.17247,38.67601]},{"id":6,"type":"debris_fall","at":"2026-02-04","t":"pt","c":[33.21424,38.68395]},{"id":7,"type":"debris_fall","at":"2026-02-05","t":"pt","c":[33.24484,38.671]},{"id":8,"type":"debris_fall","at":"2026-02-24","t":"pt","c":[33.15055,38.66789]},{"id":9,"type":"debris_fall","at":"2026-03-01","t":"pt","c":[33.22912,38.69336]},{"id":10,"type":"debris_fall","at":"2026-03-02","t":"pt","c":[33.2463,38.68483]},{"id":11,"type":"fire","at":"2026-03-04","t":"box","b":[33.18258,38.63455,33.18558,38.63655]},{"id":12,"type":"debris_fall","at":"2026-03-05","t":"pt","c":[33.2484,38.67617]},{"id":13,"type":"debris_fall","at":"2026-03-20","t":"pt","c":[33.22785,38.67436]},{"id":14,"type":"fire","at":"2026-04-07","t":"box","b":[33.23581,38.68707,33.23881,38.68907]},{"id":15,"type":"debris_fall","at":"2026-04-23","t":"pt","c":[33.22972,38.68128]},{"id":16,"type":"fire","at":"2026-04-29","t":"box","b":[33.22625,38.63759,33.22925,38.63959]},{"id":17,"type":"debris_fall","at":"2026-05-06","t":"pt","c":[33.22596,38.66911]},{"id":18,"type":"fire","at":"2026-05-07","t":"box","b":[33.23588,38.63174,33.23888,38.63374]},{"id":19,"type":"fire","at":"2026-05-10","t":"box","b":[33.21975,38.62483,33.22275,38.62683]},{"id":20,"type":"debris_fall","at":"2026-05-15","t":"pt","c":[33.14001,38.66971]},{"id":21,"type":"fire","at":"2026-05-20","t":"box","b":[33.23649,38.63056,33.23949,38.63256]},{"id":22,"type":"debris_fall","at":"2026-05-25","t":"pt","c":[33.20868,38.69469]},{"id":23,"type":"debris_fall","at":"2026-06-02","t":"pt","c":[33.23715,38.69114]},{"id":24,"type":"debris_fall","at":"2026-06-18","t":"pt","c":[33.23142,38.67854]}],"species":[{"id":1,"name":"Steppe Eagle","iucn":"EN","on":"2026-01-06","t":"pt","c":[33.13722,38.6363]},{"id":2,"name":"Great Bustard","iucn":"EN","on":"2026-01-07","t":"pt","c":[33.14566,38.66672]},{"id":3,"name":"Saker Falcon","iucn":"EN","on":"2026-01-11","t":"pt","c":[33.12799,38.62815]},{"id":4,"name":"Lesser Kestrel","iucn":"LC","on":"2026-01-11","t":"pt","c":[33.22085,38.63218]},{"id":5,"name":"Red Fox","iucn":"LC","on":"2026-01-13","t":"pt","c":[33.24157,38.62619]},{"id":6,"name":"Lesser Kestrel","iucn":"LC","on":"2026-01-14","t":"pt","c":[33.14634,38.66991]},{"id":7,"name":"Steppe Eagle","iucn":"EN","on":"2026-01-15","t":"pt","c":[33.18768,38.62795]},{"id":8,"name":"Saker Falcon","iucn":"EN","on":"2026-01-19","t":"pt","c":[33.17769,38.64184]},{"id":9,"name":"White-headed Duck","iucn":"EN","on":"2026-01-20","t":"pt","c":[33.15256,38.69512]},{"id":10,"name":"European Roller","iucn":"LC","on":"2026-01-22","t":"pt","c":[33.19365,38.62461]},{"id":11,"name":"Ferruginous Duck","iucn":"NT","on":"2026-01-28","t":"pt","c":[33.12929,38.68886]},{"id":12,"name":"Pallid Harrier","iucn":"NT","on":"2026-01-28","t":"pt","c":[33.18646,38.66813]},{"id":13,"name":"Ferruginous Duck","iucn":"NT","on":"2026-01-29","t":"pt","c":[33.15179,38.69631]},{"id":14,"name":"Lesser Kestrel","iucn":"LC","on":"2026-01-31","t":"pt","c":[33.23466,38.68386]},{"id":15,"name":"Red Fox","iucn":"LC","on":"2026-02-05","t":"pt","c":[33.24481,38.62622]},{"id":16,"name":"Lesser Kestrel","iucn":"LC","on":"2026-02-18","t":"pt","c":[33.18019,38.62322]},{"id":17,"name":"Saker Falcon","iucn":"EN","on":"2026-02-21","t":"pt","c":[33.22289,38.63963]},{"id":18,"name":"Ferruginous Duck","iucn":"NT","on":"2026-02-22","t":"pt","c":[33.15993,38.6887]},{"id":19,"name":"White-headed Duck","iucn":"EN","on":"2026-02-23","t":"pt","c":[33.1576,38.6958]},{"id":20,"name":"White-headed Duck","iucn":"EN","on":"2026-02-24","t":"pt","c":[33.14743,38.6914]},{"id":21,"name":"Lesser Kestrel","iucn":"LC","on":"2026-02-26","t":"pt","c":[33.23432,38.68713]},{"id":22,"name":"European Roller","iucn":"LC","on":"2026-02-28","t":"pt","c":[33.24144,38.62562]},{"id":23,"name":"Ferruginous Duck","iucn":"NT","on":"2026-03-12","t":"pt","c":[33.13548,38.69044]},{"id":24,"name":"Pallid Harrier","iucn":"NT","on":"2026-03-12","t":"pt","c":[33.176,38.63423]},{"id":25,"name":"Pallid Harrier","iucn":"NT","on":"2026-03-19","t":"pt","c":[33.18371,38.6295]},{"id":26,"name":"Great Bustard","iucn":"EN","on":"2026-03-22","t":"pt","c":[33.14349,38.64366]},{"id":27,"name":"Steppe Eagle","iucn":"EN","on":"2026-03-24","t":"pt","c":[33.15107,38.66968]},{"id":28,"name":"Common Crane","iucn":"LC","on":"2026-03-24","t":"pt","c":[33.15647,38.6971]},{"id":29,"name":"Greater Flamingo","iucn":"LC","on":"2026-03-24","t":"pt","c":[33.12624,38.69493]},{"id":30,"name":"Red Fox","iucn":"LC","on":"2026-03-24","t":"pt","c":[33.23312,38.63876]},{"id":31,"name":"Steppe Eagle","iucn":"EN","on":"2026-04-02","t":"pt","c":[33.18804,38.62554]},{"id":32,"name":"White-headed Duck","iucn":"EN","on":"2026-04-07","t":"pt","c":[33.14,38.68794]},{"id":33,"name":"European Roller","iucn":"LC","on":"2026-04-09","t":"pt","c":[33.13331,38.6438]},{"id":34,"name":"Dalmatian Pelican","iucn":"NT","on":"2026-04-09","t":"pt","c":[33.1304,38.69246]},{"id":35,"name":"European Roller","iucn":"LC","on":"2026-04-10","t":"pt","c":[33.14164,38.64179]},{"id":36,"name":"White-headed Duck","iucn":"EN","on":"2026-04-10","t":"pt","c":[33.14435,38.69023]},{"id":37,"name":"Common Crane","iucn":"LC","on":"2026-04-16","t":"pt","c":[33.14698,38.6953]},{"id":38,"name":"European Roller","iucn":"LC","on":"2026-04-17","t":"pt","c":[33.15835,38.67639]},{"id":39,"name":"Lesser Kestrel","iucn":"LC","on":"2026-04-17","t":"pt","c":[33.25076,38.68692]},{"id":40,"name":"Steppe Eagle","iucn":"EN","on":"2026-04-19","t":"pt","c":[33.2307,38.6315]},{"id":41,"name":"Lesser Kestrel","iucn":"LC","on":"2026-04-21","t":"pt","c":[33.16495,38.66698]},{"id":42,"name":"Greater Flamingo","iucn":"LC","on":"2026-04-27","t":"pt","c":[33.14199,38.6913]},{"id":43,"name":"Dalmatian Pelican","iucn":"NT","on":"2026-05-04","t":"pt","c":[33.13111,38.69806]},{"id":44,"name":"Ferruginous Duck","iucn":"NT","on":"2026-05-05","t":"pt","c":[33.14777,38.69458]},{"id":45,"name":"Steppe Eagle","iucn":"EN","on":"2026-05-06","t":"pt","c":[33.17711,38.63518]},{"id":46,"name":"Lesser Kestrel","iucn":"LC","on":"2026-05-09","t":"pt","c":[33.15451,38.64279]},{"id":47,"name":"Ferruginous Duck","iucn":"NT","on":"2026-05-12","t":"pt","c":[33.13297,38.68894]},{"id":48,"name":"Steppe Eagle","iucn":"EN","on":"2026-05-18","t":"pt","c":[33.14414,38.64444]},{"id":49,"name":"Steppe Eagle","iucn":"EN","on":"2026-05-24","t":"pt","c":[33.19056,38.64088]},{"id":50,"name":"Pallid Harrier","iucn":"NT","on":"2026-05-25","t":"pt","c":[33.16986,38.67241]},{"id":51,"name":"Lesser Kestrel","iucn":"LC","on":"2026-05-26","t":"pt","c":[33.18886,38.67709]},{"id":52,"name":"Great Bustard","iucn":"EN","on":"2026-05-27","t":"pt","c":[33.24342,38.62585]},{"id":53,"name":"Saker Falcon","iucn":"EN","on":"2026-05-27","t":"pt","c":[33.24256,38.63787]},{"id":54,"name":"Great Bustard","iucn":"EN","on":"2026-05-29","t":"pt","c":[33.14174,38.672]},{"id":55,"name":"European Roller","iucn":"LC","on":"2026-05-29","t":"pt","c":[33.2263,38.63253]},{"id":56,"name":"Common Crane","iucn":"LC","on":"2026-06-03","t":"pt","c":[33.12834,38.68824]},{"id":57,"name":"Steppe Eagle","iucn":"EN","on":"2026-06-05","t":"pt","c":[33.14332,38.67097]},{"id":58,"name":"Steppe Eagle","iucn":"EN","on":"2026-06-10","t":"pt","c":[33.24037,38.68687]},{"id":59,"name":"Dalmatian Pelican","iucn":"NT","on":"2026-06-23","t":"pt","c":[33.14077,38.69266]},{"id":60,"name":"Steppe Eagle","iucn":"EN","on":"2026-06-25","t":"pt","c":[33.2363,38.6838]}]},"sinop":{"label":"Sinop Coastal Range \u2013 Black Sea (fictional, web demo only)","note":"Web-demo site: synthetic data placed on the Sinop coast. It is not part of the PostGIS database, the queries or the report. Location is approximate and fictional.","bounds":[[41.89,34.93],[42.38,35.11]],"zones":[{"id":1,"name":"Sinop Launch Pad S1","type":"launch_pad","t":"box","b":[35.005,41.922,35.035,41.938]},{"id":2,"name":"Sinop Static Test Stand","type":"static_test","t":"box","b":[35.045,41.918,35.065,41.932]},{"id":3,"name":"Sinop Safety Corridor","type":"safety_corridor","t":"poly","p":[[35.008,41.942],[35.032,41.942],[35.035,42.17],[35.005,42.17]]},{"id":4,"name":"Offshore Impact Area","type":"impact","t":"circle","c":[35.02,42.3],"r":5},{"id":5,"name":"Coastal Lagoon","type":"wetland","t":"box","b":[35.0,41.965,35.04,41.98]}],"stations":[{"id":1,"zone":1,"sensor":"noise","t":"pt","c":[35.02146,41.93401]},{"id":2,"zone":1,"sensor":"dust","t":"pt","c":[35.02742,41.93584]},{"id":3,"zone":1,"sensor":"soil","t":"pt","c":[35.01358,41.93745]},{"id":4,"zone":2,"sensor":"noise","t":"pt","c":[35.05633,41.92846]},{"id":5,"zone":2,"sensor":"dust","t":"pt","c":[35.0601,41.93101]},{"id":6,"zone":2,"sensor":"soil","t":"pt","c":[35.05048,41.92313]},{"id":7,"zone":5,"sensor":"water","t":"pt","c":[35.02869,41.97378]},{"id":8,"zone":5,"sensor":"water","t":"pt","c":[35.03001,41.97046]},{"id":9,"zone":5,"sensor":"soil","t":"pt","c":[35.03821,41.96517]},{"id":10,"zone":4,"sensor":"water","t":"pt","c":[35.01474,42.27821]},{"id":11,"zone":4,"sensor":"water","t":"pt","c":[35.05942,42.30469]},{"id":12,"zone":4,"sensor":"water","t":"pt","c":[35.04231,42.30558]}],"incidents":[{"id":1,"type":"debris_fall","at":"2026-03-29","t":"pt","c":[35.0562,42.31453]},{"id":2,"type":"debris_fall","at":"2026-05-29","t":"pt","c":[35.07799,42.32153]},{"id":3,"type":"debris_fall","at":"2026-01-26","t":"pt","c":[35.00541,42.33832]},{"id":4,"type":"debris_fall","at":"2026-02-07","t":"pt","c":[34.95875,42.28648]},{"id":5,"type":"debris_fall","at":"2026-05-11","t":"pt","c":[34.99547,42.337]},{"id":6,"type":"debris_fall","at":"2026-01-14","t":"pt","c":[35.01501,42.34028]},{"id":7,"type":"fire","at":"2026-05-01","t":"box","b":[35.012,41.926,35.015,41.928]},{"id":8,"type":"fire","at":"2026-05-13","t":"box","b":[35.052,41.921,35.055,41.923]}],"species":[{"id":1,"name":"Yelkouan Shearwater","iucn":"VU","on":"2026-06-25","t":"pt","c":[35.06278,41.92962]},{"id":2,"name":"Yelkouan Shearwater","iucn":"VU","on":"2026-04-11","t":"pt","c":[35.00187,42.29577]},{"id":3,"name":"Yelkouan Shearwater","iucn":"VU","on":"2026-01-06","t":"pt","c":[35.04438,42.27603]},{"id":4,"name":"Yelkouan Shearwater","iucn":"VU","on":"2026-03-09","t":"pt","c":[35.06361,42.27944]},{"id":5,"name":"Yelkouan Shearwater","iucn":"VU","on":"2026-01-29","t":"pt","c":[35.04536,41.92731]},{"id":6,"name":"Yelkouan Shearwater","iucn":"VU","on":"2026-02-06","t":"pt","c":[35.06398,41.92046]},{"id":7,"name":"Harbour Porpoise (Black Sea)","iucn":"EN","on":"2026-05-04","t":"pt","c":[35.01525,42.29689]},{"id":8,"name":"Harbour Porpoise (Black Sea)","iucn":"EN","on":"2026-05-24","t":"pt","c":[35.04161,42.27123]},{"id":9,"name":"Harbour Porpoise (Black Sea)","iucn":"EN","on":"2026-04-14","t":"pt","c":[35.01648,42.25935]},{"id":10,"name":"Harbour Porpoise (Black Sea)","iucn":"EN","on":"2026-06-09","t":"pt","c":[34.99576,42.29539]},{"id":11,"name":"Harbour Porpoise (Black Sea)","iucn":"EN","on":"2026-01-30","t":"pt","c":[35.00567,42.34155]},{"id":12,"name":"Great Cormorant","iucn":"LC","on":"2026-05-29","t":"pt","c":[35.03106,41.96628]},{"id":13,"name":"Great Cormorant","iucn":"LC","on":"2026-04-12","t":"pt","c":[35.02926,41.97973]},{"id":14,"name":"Great Cormorant","iucn":"LC","on":"2026-05-02","t":"pt","c":[34.97466,42.3106]},{"id":15,"name":"Great Cormorant","iucn":"LC","on":"2026-04-10","t":"pt","c":[35.02593,42.3439]},{"id":16,"name":"Yellow-legged Gull","iucn":"LC","on":"2026-05-01","t":"pt","c":[35.03135,41.92459]},{"id":17,"name":"Yellow-legged Gull","iucn":"LC","on":"2026-03-24","t":"pt","c":[35.02236,42.341]},{"id":18,"name":"Yellow-legged Gull","iucn":"LC","on":"2026-04-20","t":"pt","c":[35.02027,42.3452]},{"id":19,"name":"Yellow-legged Gull","iucn":"LC","on":"2026-02-19","t":"pt","c":[35.01857,41.97552]},{"id":20,"name":"Dalmatian Pelican","iucn":"NT","on":"2026-05-16","t":"pt","c":[35.01974,41.97698]},{"id":21,"name":"Dalmatian Pelican","iucn":"NT","on":"2026-03-09","t":"pt","c":[35.037,41.97567]},{"id":22,"name":"Dalmatian Pelican","iucn":"NT","on":"2026-02-11","t":"pt","c":[35.0306,41.96865]},{"id":23,"name":"Eurasian Spoonbill","iucn":"LC","on":"2026-03-04","t":"pt","c":[35.01597,41.96887]},{"id":24,"name":"Eurasian Spoonbill","iucn":"LC","on":"2026-04-27","t":"pt","c":[35.01812,41.96782]},{"id":25,"name":"Common Kestrel","iucn":"LC","on":"2026-02-27","t":"pt","c":[35.01827,41.93177]},{"id":26,"name":"Common Kestrel","iucn":"LC","on":"2026-04-22","t":"pt","c":[35.03364,41.93618]},{"id":27,"name":"Common Kestrel","iucn":"LC","on":"2026-04-09","t":"pt","c":[35.04941,41.92914]}]}}}, USERS=[{"id": 1, "name": "Murat Kaya", "user": "murat.kaya", "role": "commander", "pw": "Kizilbayir#01", "h": "4bd9b54d89d10cc5c77f790c39faf03088ef6a90eab798d35d3a87cbc5d433a3"}, {"id": 2, "name": "Elif Yildiz", "user": "elif.yildiz", "role": "analyst", "pw": "Kizilbayir#02", "h": "532f4ece373e37ae7607a3486c89fd0db8e0297c8ff9cda570e2faa8a6a6be6c"}, {"id": 3, "name": "Burak Aydin", "user": "burak.aydin", "role": "analyst", "pw": "Kizilbayir#03", "h": "4df6c735704aedc1d900708033744cc4fba962eb8122a8a800651bc37358a370"}, {"id": 4, "name": "Selin Arslan", "user": "selin.arslan", "role": "analyst", "pw": "Kizilbayir#04", "h": "91a47f5d64a41900815ce5089ba9b1958a8c94c974ce57427bbb6ccf8ea0aa37"}, {"id": 5, "name": "Emre Celik", "user": "emre.celik", "role": "field_team", "pw": "Kizilbayir#05", "h": "2d61e4988358efced054681f8d233deceab07e3ffb738f32e231b0dde1d8c40b"}, {"id": 6, "name": "Zeynep Koc", "user": "zeynep.koc", "role": "field_team", "pw": "Kizilbayir#06", "h": "0d92e981fb54e9c8ca2d71a49673babe519c25680ac3451afd98246491e49830"}, {"id": 7, "name": "Ali Dogan", "user": "ali.dogan", "role": "field_team", "pw": "Kizilbayir#07", "h": "f55b0a80049a7c67f5a5fefef9d46318754046acb006e69e47fe69eb61a7ed26"}, {"id": 8, "name": "Hatice Polat", "user": "hatice.polat", "role": "field_team", "pw": "Kizilbayir#08", "h": "87ddfcb1ba6cb110105d46e733387aa02b0a82282a728aeaa28d61bf9bb4eade"}, {"id": 9, "name": "Kemal Ozturk", "user": "kemal.ozturk", "role": "auditor", "pw": "Kizilbayir#09", "h": "21690544ff2edadd477de4ecde9bbdfa99c545fbcbc199560df076b73f2fc065"}, {"id": 10, "name": "Derya Sahin", "user": "derya.sahin", "role": "auditor", "pw": "Kizilbayir#10", "h": "39fc8e9c275d407afc309d9b8032cf20357ec9e71b6c86dc0c96e4d7edf86e0c"}, {"id": 11, "name": "Can Erdem", "user": "can.erdem", "role": "admin", "pw": "Kizilbayir#11", "h": "de7143a17efa4587183a11565d53352a3ce2bcc044b972ac7542458ba405acf0"}, {"id": 12, "name": "Gul Aksoy", "user": "gul.aksoy", "role": "admin", "pw": "Kizilbayir#12", "h": "c984b87d352fea7ad8b8bed6c1443c9ee68f2af7b04f629423a10114bebea6cd"}];
+/* ---------- SHA-256 (demo auth only) ---------- */
+function sha256(ascii){function rr(v,a){return(v>>>a)|(v<<(32-a))}var mp=Math.pow,mw=mp(2,32),i,j,result='',words=[],bl=ascii.length*8,hash=[],k=[],pc=0,isC={};
+for(var c=2;pc<64;c++){if(!isC[c]){for(i=0;i<313;i+=c)isC[i]=c;hash[pc]=(mp(c,.5)*mw)|0;k[pc++]=(mp(c,1/3)*mw)|0}}
+ascii+='\x80';while(ascii.length%64-56)ascii+='\x00';
+for(i=0;i<ascii.length;i++){j=ascii.charCodeAt(i);if(j>>8)return'';words[i>>2]|=j<<((3-i)%4)*8}
+words[words.length]=((bl/mw)|0);words[words.length]=bl;
+for(j=0;j<words.length;){var w=words.slice(j,j+=16),old=hash;hash=hash.slice(0,8);
+ for(i=0;i<64;i++){var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+  var t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]+(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+  var t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+  hash=[(t1+t2)|0].concat(hash);hash[4]=(hash[4]+t1)|0}
+ for(i=0;i<8;i++)hash[i]=(hash[i]+old[i])|0}
+for(i=0;i<8;i++)for(j=3;j+1;j--){var b=(hash[i]>>(j*8))&255;result+=((b<16)?0:'')+b.toString(16)}return result}
+const H=(u,p)=>sha256('fpgis:'+u+':'+p);
+
+/* ---------- roles & permissions ---------- */
+const ALL=['zones','stations','incidents','species','buffers'];
+const PERM={commander:ALL,analyst:ALL,admin:ALL,auditor:ALL,field_team:['zones','stations','incidents','species']};
+const ROLE={commander:'Range Commander',analyst:'Environmental Analyst',field_team:'Field Team',auditor:'Auditor (read-only)',admin:'System Administrator'};
+let LOG=[];try{LOG=JSON.parse(localStorage.getItem('fpgis_log')||'[]')}catch(e){}
+function log(msg){LOG.unshift(new Date().toISOString().slice(0,19).replace('T',' ')+' · '+msg);LOG=LOG.slice(0,40);try{localStorage.setItem('fpgis_log',JSON.stringify(LOG))}catch(e){}}
+
+document.getElementById('demo').innerHTML='<tr><th>Name</th><th>Role</th><th>Username</th><th>Password</th></tr>'+USERS.map(u=>`<tr><td>${u.name}</td><td>${u.role}</td><td class="pw">${u.user}</td><td class="pw">${u.pw}</td></tr>`).join('');
+let ME=null;
+lf.onsubmit=e=>{e.preventDefault();const u=USERS.find(x=>x.user===document.getElementById('u').value.trim().toLowerCase());
+ if(u&&u.h===H(u.user,document.getElementById('p').value)){ME=u;log('SIGN-IN '+u.user+' ('+u.role+')');login.style.display='none';app.style.display='block';start()}
+ else{err.textContent='Invalid username or password.';log('FAILED sign-in attempt for "'+document.getElementById('u').value.trim()+'"')}};
+out.onclick=()=>{log('SIGN-OUT '+ME.user);location.reload()};
+
+/* ---------- map ---------- */
+const ZC={launch_pad:'#ff9f43',static_test:'#feca57',safety_corridor:'#8aa4c2',impact:'#ff6b4a',wetland:'#48dbfb'};
+const IC={LC:'#7bd88f',NT:'#c6e377',VU:'#ffd23f',EN:'#ff8a3d',CR:'#ff4d4d'};
+const IUCN={LC:'Least Concern',NT:'Near Threatened',VU:'Vulnerable',EN:'Endangered',CR:'Critically Endangered'};
+const SENS={noise:['🔊','Noise','sound-level meter (dBA)'],dust:['🌫️','Dust','airborne particulate matter (PM10)'],water:['💧','Water','water-quality probe'],soil:['🌱','Soil','soil contamination sample']};
+const INCT={debris_fall:['☄️','Debris fall','fragments landing outside the planned impact area'],fire:['🔥','Fire','fire or burn event after a test']};
+const ZT={launch_pad:'Launch pad',static_test:'Static test stand area',safety_corridor:'Safety corridor',impact:'Impact area',wetland:'Wetland / lagoon (sensitive habitat)'};
+const spIcon=n=>/Duck/.test(n)?'🦆':/Flamingo/.test(n)?'🦩':/Fox/.test(n)?'🦊':/Porpoise/.test(n)?'🐬':/Shearwater|Gull|Cormorant/.test(n)?'🕊️':/Eagle|Falcon|Harrier|Kestrel/.test(n)?'🦅':'🐦';
+const mk=(e,c,s,cls)=>L.divIcon({className:'',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2],html:`<div class="mk ${cls||''}" style="width:${s}px;height:${s}px;border-color:${c};font-size:${Math.round(s*.5)}px">${e}</div>`});
+const $=id=>document.getElementById(id);
+const LAYERS=[['zones','🗺️','Zones'],['stations','📡','Monitoring stations'],['incidents','🔥','Incidents'],['species','🦅','Species observations']];
+const BUFS=[['b_blast','💥','Blast damage radii (0.5 / 1.5 / 3 km circles)','#ff4d4d'],['b_noise','🔊','Noise bands (1.5 / 3 / 5 km circles)','#ff9f43'],['b_wet','🌿','Wetland protection (1 km)','#48dbfb'],['b_inc','🎯','Incident analysis radius (2 km, Q1)','#ff6b4a']];
+const BLAST=[[0.5,'#ff4d4d',.18,'Exclusion zone'],[1.5,'#ff8a3d',.12,'Severe damage'],[3,'#ffd23f',.08,'Debris hazard']];
+const NOISE=[[1.5,.10],[3,.07],[5,.05]];
+const sty=(c,o,d)=>({color:c,weight:1.5,dashArray:d||'6 5',fillColor:c,fillOpacity:o});
+const zfeat=z=>z.t==='box'?turf.bboxPolygon(z.b):z.t==='circle'?turf.circle(z.c,z.r,{units:'kilometers',steps:72}):turf.polygon([[...z.p,z.p[0]]]);
+const zcen=z=>z.t==='box'?[(z.b[0]+z.b[2])/2,(z.b[1]+z.b[3])/2]:z.t==='circle'?z.c:turf.centroid(zfeat(z)).geometry.coordinates;
+const zrad=z=>z.t==='circle'?z.r:Math.max(...turf.coordAll(zfeat(z)).map(p=>turf.distance(zcen(z),p,{units:'kilometers'})));
+const rz=z=>{const f=zfeat(z);if(z.t==='circle')return f;try{const bb=turf.bbox(f),w=turf.distance([bb[0],bb[1]],[bb[2],bb[1]],{units:'kilometers'}),h=turf.distance([bb[0],bb[1]],[bb[0],bb[3]],{units:'kilometers'}),r=.42*Math.min(w,h),s=turf.buffer(f,-r,{units:'kilometers',steps:32});return s?turf.buffer(s,r,{units:'kilometers',steps:32}):f}catch(e){return f}};
+let map,g={},S,zn,dmin,dmax;
+
+function fit(){map.invalidateSize();map.fitBounds(S.bounds,{padding:[20,20]})}
+function start(){
+ const P=PERM[ME.role];
+ $('uname').textContent=ME.name;$('urole').textContent=ROLE[ME.role];
+ if(ME.role==='admin'||ME.role==='auditor')$('acc').style.display='';
+ $('layers').innerHTML=LAYERS.map(([k,e,t])=>`<label class="row ${P.includes(k)?'':'off'}"><input type="checkbox" id="L_${k}" ${P.includes(k)?'checked':'disabled'}><span class="ic">${P.includes(k)?e:'🔒'}</span>${t}</label>`).join('');
+ const bp=P.includes('buffers');
+ $('bufs').innerHTML=BUFS.map(([k,e,t])=>`<label class="row ${bp?'':'off'}"><input type="checkbox" id="${k}" ${bp?'':'disabled'}><span class="ic">${bp?e:'🔒'}</span>${t}</label>`).join('')+(bp?'':'<small style="color:#8ea1b8">Buffer layers are not available for your role.</small>');
+ map=L.map('map');
+ const esri=(p,mz)=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/'+p+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:mz||18,attribution:'Esri'});
+ const base={
+  'Satellite (Esri World Imagery)':esri('World_Imagery'),
+  'Satellite + labels':L.layerGroup([esri('World_Imagery'),esri('Reference/World_Boundaries_and_Places')]),
+  'Streets (Esri)':esri('World_Street_Map'),
+  'Topographic (Esri)':esri('World_Topo_Map'),
+  'Dark gray (Esri)':esri('Canvas/World_Dark_Gray_Base',16)};
+ base['Satellite (Esri World Imagery)'].addTo(map);
+ L.control.layers(base,null,{position:'topright',collapsed:true}).addTo(map);
+ L.control.scale({metric:true,imperial:false}).addTo(map);
+ ['zones','stations','incidents','species'].concat(BUFS.map(b=>b[0])).forEach(k=>g[k]=L.layerGroup());
+ LAYERS.forEach(([k])=>{const c=$('L_'+k);if(c)c.onchange=e=>e.target.checked?g[k].addTo(map):map.removeLayer(g[k])});
+ BUFS.forEach(([k])=>{const c=$(k);if(c)c.onchange=e=>e.target.checked?g[k].addTo(map):map.removeLayer(g[k])});
+ P.filter(k=>k!=='buffers').forEach(k=>g[k].addTo(map));
+ Object.keys(SENS).forEach(s=>$('F_sensor').add(new Option(SENS[s][1],s)));Object.keys(INCT).forEach(s=>$('F_inc').add(new Option(INCT[s][1],s)));
+ [['kizilbayir','Kızılbayır','Central Anatolia'],['sinop','Sinop','Black Sea · demo']].forEach(([k,a,b])=>{const e=document.createElement('button');e.dataset.k=k;e.innerHTML=a+'<small>'+b+'</small>';e.onclick=()=>loadSite(k);$('site').appendChild(e)});
+ $('dr').onclick=()=>{$('d1').value=dmin;$('d2').value=dmax;render()};
+ ['d1','d2','F_sensor','F_inc','F_iucn'].forEach(id=>$(id).onchange=render);
+ $('fit').onclick=fit;$('acc').onclick=panel;$('mx').onclick=()=>$('modal').style.display='none';
+ let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>map.invalidateSize(),150)});
+ legend();loadSite('kizilbayir');
+ setTimeout(fit,200);setTimeout(fit,800);
+}
+function loadSite(key){
+ S=D.sites[key];document.querySelectorAll('#site button').forEach(b=>b.classList.toggle('on',b.dataset.k===key));zn=Object.fromEntries(S.zones.map(z=>[z.id,z.name]));
+ S.incidents.forEach(i=>{if(!i.c)i.c=[(i.b[0]+i.b[2])/2,(i.b[1]+i.b[3])/2]});
+ ['zones','b_blast','b_noise','b_wet'].forEach(k=>g[k].clearLayers());
+ S.zones.forEach(z=>L.geoJSON(rz(z),{style:{color:ZC[z.type],weight:2,fillOpacity:.2}}).bindTooltip(`<b>${z.name}</b><br>${ZT[z.type]}`,{sticky:true}).addTo(g.zones));
+ S.zones.forEach(z=>{const c=zcen(z);
+  if(z.type==='launch_pad'||z.type==='static_test'){
+   BLAST.forEach(([km,col,o,l])=>L.geoJSON(turf.circle(c,km,{units:'kilometers',steps:72}),{style:sty(col,o)}).bindTooltip(`${l} – ${km} km from ${z.name}`,{sticky:true}).addTo(g.b_blast));
+   NOISE.forEach(([km,o])=>L.geoJSON(turf.circle(c,km,{units:'kilometers',steps:72}),{style:sty('#ff9f43',o,'2 5')}).bindTooltip(`Noise band ${km} km from ${z.name}`,{sticky:true}).addTo(g.b_noise));
+  }
+  if(z.type==='impact'){const R=zrad(z);
+   [[1.5,'#ff8a3d',.10,'Debris hazard'],[3,'#ffd23f',.07,'Wider debris hazard']].forEach(([km,col,o,l])=>L.geoJSON(turf.circle(c,R+km,{units:'kilometers',steps:72}),{style:sty(col,o)}).bindTooltip(`${l} – ${km} km beyond ${z.name}`,{sticky:true}).addTo(g.b_blast))}
+  if(z.type==='wetland')L.geoJSON(turf.buffer(rz(z),1,{units:'kilometers',steps:48}),{style:sty('#48dbfb',.09,'2 4')}).bindTooltip('Protection buffer 1 km around '+z.name,{sticky:true}).addTo(g.b_wet);
+ });
+ const ds=[...S.incidents.map(i=>i.at),...S.species.map(s=>s.on)].sort();dmin=ds[0];dmax=ds[ds.length-1];
+ [$('d1'),$('d2')].forEach(e=>{e.min=dmin;e.max=dmax});$('d1').value=dmin;$('d2').value=dmax;
+ $('F_sensor').value='';$('F_inc').value='';$('F_iucn').value='';
+ $('siteNote').textContent=S.note;
+ render();if(map._loaded||true)fit();
+}
+function render(){
+ ['stations','incidents','species','b_inc'].forEach(k=>g[k].clearLayers());
+ const d1=$('d1').value,d2=$('d2').value,inR=x=>x>=d1&&x<=d2,n=[0,0,0];
+ S.stations.filter(s=>!$('F_sensor').value||s.sensor===$('F_sensor').value).forEach(s=>{n[0]++;const m=SENS[s.sensor];
+  L.marker([s.c[1],s.c[0]],{icon:mk(m[0],'#5ec8e5',20,'sq')}).bindPopup(`<b>Station ${s.id}</b><br>${m[1]} – ${m[2]}<br>Zone: ${zn[s.zone]}`).addTo(g.stations)});
+ S.incidents.filter(i=>(!$('F_inc').value||i.type===$('F_inc').value)&&inR(i.at)).forEach(i=>{n[1]++;const m=INCT[i.type];
+  if(i.b)L.geoJSON(turf.circle(i.c,.15,{units:'kilometers',steps:48}),{style:{color:'#ff6b4a',weight:2,fillOpacity:.5}}).addTo(g.incidents);
+  L.marker([i.c[1],i.c[0]],{icon:mk(m[0],'#ff6b4a',26)}).bindPopup(`<b>Incident ${i.id}</b><br>${m[1]} – ${m[2]}<br>Date: ${i.at}`).addTo(g.incidents);
+  L.geoJSON(turf.buffer(i.b?turf.circle(i.c,.15,{units:'kilometers',steps:48}):turf.point(i.c),2,{units:'kilometers',steps:64}),{style:sty('#ff6b4a',.06)}).bindTooltip('2 km analysis radius, incident '+i.id,{sticky:true}).addTo(g.b_inc)});
+ S.species.filter(s=>(!$('F_iucn').value||['VU','EN','CR'].includes(s.iucn))&&inR(s.on)).forEach(s=>{n[2]++;
+  L.marker([s.c[1],s.c[0]],{icon:mk(spIcon(s.name),IC[s.iucn],22)}).bindPopup(`<b>${s.name}</b><br>IUCN: ${s.iucn} – ${IUCN[s.iucn]}<br>Observed: ${s.on}`).addTo(g.species)});
+ $('count').innerHTML=`Showing <b>${n[0]}</b> stations · <b>${n[1]}</b> incidents · <b>${n[2]}</b> observations`;
+}
+function legend(){
+ const row=(sw,t,s)=>`<div class="lg">${sw}<span class="t">${t}${s?`<small>${s}</small>`:''}</span></div>`;
+ const box=c=>`<span class="sw" style="border-color:${c};background:${c}33"></span>`, em=(e,c)=>`<span class="mk" style="width:20px;height:20px;font-size:11px;border-width:2px;border-color:${c};flex:none">${e}</span>`;
+ $('leg').innerHTML=
+ `<details open><summary>IUCN Red List status</summary>${Object.keys(IC).map(k=>row(box(IC[k]),`<b>${k}</b> – ${IUCN[k]}`,['VU','EN','CR'].includes(k)?'Threatened category':'')).join('')}</details>`+
+ `<details open><summary>Monitoring stations (by sensor)</summary>${Object.values(SENS).map(m=>row(em(m[0],'#5ec8e5'),m[1],m[2])).join('')}</details>`+
+ `<details><summary>Incidents</summary>${Object.values(INCT).map(m=>row(em(m[0],'#ff6b4a'),m[1],m[2])).join('')}</details>`+
+ `<details><summary>Species icons</summary>${row(em('🦅','#ff8a3d'),'Birds of prey','eagle, falcon, harrier, kestrel')}${row(em('🦆','#ff8a3d'),'Ducks','')}${row(em('🦩','#7bd88f'),'Flamingo','')}${row(em('🕊️','#ffd23f'),'Seabirds','shearwater, gull, cormorant')}${row(em('🐬','#ff8a3d'),'Porpoise','')}${row(em('🐦','#7bd88f'),'Other birds','bustard, crane, pelican, roller')}${row(em('🦊','#7bd88f'),'Red Fox','')}<small style="color:#8ea1b8">Ring colour = IUCN status.</small></details>`+
+ `<details><summary>Zones</summary>${Object.keys(ZT).map(k=>row(box(ZC[k]),ZT[k])).join('')}</details>`+
+ `<details open><summary>Damage radii &amp; buffers</summary>${BLAST.map(b=>row(box(b[1]),`${b[3]} – ${b[0]} km`,'circle around each launch pad and test stand')).join('')}${row(box('#ff9f43'),'Noise bands – 1.5 / 3 / 5 km','distance-based, not an acoustic model')}${row(box('#ff8a3d'),'Impact-area debris hazard – 1.5 and 3 km beyond the area','circles around the impact centre')}${row(box('#48dbfb'),'Wetland protection – 1 km','shape-based buffer')}${row(box('#ff6b4a'),'Incident analysis radius – 2 km','same distance as query Q1')}</details>`;
+}
+function panel(){
+ let h='';
+ if(ME.role==='admin')h+=`<h2>Personnel &amp; permissions</h2><table><tr><th>Name</th><th>Username</th><th>Role</th><th>Layers</th><th>Buffers</th></tr>${USERS.map(u=>`<tr><td>${u.name}</td><td class="pw">${u.user}</td><td>${ROLE[u.role]}</td><td>all</td><td>${PERM[u.role].includes('buffers')?'yes':'no'}</td></tr>`).join('')}</table>`;
+ h+=`<h2>Access log (this browser)</h2><table>${LOG.slice(0,15).map(l=>`<tr><td class="pw">${l}</td></tr>`).join('')||'<tr><td>No entries</td></tr>'}</table><div class="note">Role–permission summary: commander, analyst, admin and auditor see all layers and buffers; field team sees zones, stations, incidents and species only. Auditors are read-only.</div>`;
+ $('mbody').innerHTML=h;$('modal').style.display='flex';
+}
+</script></body></html>

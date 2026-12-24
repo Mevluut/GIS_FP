@@ -114,6 +114,8 @@ Kizilbayir Missile and Rocket Test Range covers about 120 km². It contains a la
 
 GMT 352 final project: a PostGIS-based information system at the intersection of defence industry and geomatics engineering.
 
+- Interactive map: Web_Interface/FPGIS.html (demo logins listed on the sign-in page)
+
 - Project definition, SDG review, legal/ethical analysis and requirements: [docs/project_definition.md](docs/project_definition.md)
 
 All data are synthetic. The test range is fictional.
